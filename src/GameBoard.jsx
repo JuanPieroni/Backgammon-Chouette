@@ -2,7 +2,9 @@ import React, { useState, useEffect, useMemo } from "react"
 
 import { RiDeleteBin6Line } from "react-icons/ri" // Ícono de eliminar (Remix Icon)
 import { AiOutlineCheckCircle, AiOutlineCloseCircle } from "react-icons/ai" // Importa los íconos de la librería
-import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd"
+import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors } from "@dnd-kit/core"
+import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } from "@dnd-kit/sortable"
+import { CSS } from "@dnd-kit/utilities"
 import Swal from "sweetalert2"
 import { ToastContainer, toast, Bounce } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
@@ -46,6 +48,19 @@ function PlayerScore({
                 <button className="increment-button" onClick={() => handleUpdateScore(1)}>+1</button>
                 <button className="increment-button" onClick={() => handleUpdateScore(2)}>+2</button>
             </div>
+        </div>
+    )
+}
+
+function SortablePlayer(props) {
+    const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: props.player })
+    const style = {
+        transform: CSS.Transform.toString(transform),
+        transition,
+    }
+    return (
+        <div ref={setNodeRef} style={style} {...attributes} {...listeners}>
+            <PlayerScore {...props} />
         </div>
     )
 }
@@ -390,16 +405,17 @@ function GameBoard() {
             0
         )
     }
-    const onDragEnd = (result) => {
-        if (!result.destination) {
-            return
-        }
+    const sensors = useSensors(
+        useSensor(PointerSensor),
+        useSensor(TouchSensor)
+    )
 
-        const items = Array.from(players)
-        const [reorderedItem] = items.splice(result.source.index, 1)
-        items.splice(result.destination.index, 0, reorderedItem)
-
-        setPlayers(items)
+    const onDragEnd = (event) => {
+        const { active, over } = event
+        if (!over || active.id === over.id) return
+        const oldIndex = players.indexOf(active.id)
+        const newIndex = players.indexOf(over.id)
+        setPlayers(arrayMove(players, oldIndex, newIndex))
     }
     const notify = () => {
         addPlayer()
@@ -411,43 +427,22 @@ function GameBoard() {
             <div className="game-board">
                 <h1>Backgammon Chouette</h1>
 
-                <DragDropContext onDragEnd={onDragEnd}>
-                    <Droppable droppableId="droppable-players">
-                        {(provided) => (
-                            <div
-                                {...provided.droppableProps}
-                                ref={provided.innerRef}
-                            >
-                                {players.map((player, index) => (
-                                    <Draggable
-                                        key={player}
-                                        draggableId={player}
-                                        index={index}
-                                    >
-                                        {(provided) => (
-                                            <div
-                                                ref={provided.innerRef}
-                                                {...provided.draggableProps}
-                                                {...provided.dragHandleProps}
-                                            >
-                                                <PlayerScore
-                                                    player={player}
-                                                    score={playerScores[player]}
-                                                    updateScore={updateScore}
-                                                    setScore={setScore}
-                                                    totalScore={calculateTotalScore()}
-                                                    removePlayer={removePlayer}
-                                                    accumulated={totalRow[player] || 0}
-                                                />
-                                            </div>
-                                        )}
-                                    </Draggable>
-                                ))}
-                                {provided.placeholder}
-                            </div>
-                        )}
-                    </Droppable>
-                </DragDropContext>
+                <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+                    <SortableContext items={players} strategy={verticalListSortingStrategy}>
+                        {players.map((player) => (
+                            <SortablePlayer
+                                key={player}
+                                player={player}
+                                score={playerScores[player]}
+                                updateScore={updateScore}
+                                setScore={setScore}
+                                totalScore={calculateTotalScore()}
+                                removePlayer={removePlayer}
+                                accumulated={totalRow[player] || 0}
+                            />
+                        ))}
+                    </SortableContext>
+                </DndContext>
                 {players.length > 0 && (
                     <>
                         <div
