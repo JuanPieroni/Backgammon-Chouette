@@ -4,7 +4,7 @@ import { RiDeleteBin6Line } from "react-icons/ri" // Ícono de eliminar (Remix I
 import { AiOutlineCheckCircle, AiOutlineCloseCircle } from "react-icons/ai" // Importa los íconos de la librería
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd"
 import Swal from "sweetalert2"
-import { ToastContainer, toast } from "react-toastify"
+import { ToastContainer, toast, Bounce } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
 
 function PlayerScore({
@@ -552,7 +552,7 @@ function GameBoard() {
                             draggable
                             pauseOnHover
                             theme="light"
-                            transition:Bounce
+                            transition={Bounce}
                         />
                     </div>
                 </div>
