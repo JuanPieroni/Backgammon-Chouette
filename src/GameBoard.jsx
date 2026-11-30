@@ -17,6 +17,7 @@ function PlayerScore({
     totalScore,
     removePlayer,
     accumulated,
+    dragHandleProps,
 }) {
     const handleUpdateScore = (points) => {
         updateScore(player, points)
@@ -29,7 +30,7 @@ function PlayerScore({
 
     return (
         <div className="player-score ">
-            <h3 className="player-name">{player}</h3>
+            <h3 className="player-name" {...dragHandleProps} style={{cursor: 'grab'}}>{player}</h3>
             <div className="accumulated-badge" title="Puntaje acumulado">{accumulated > 0 ? `+${accumulated}` : accumulated}</div>
             <button
                 className="remove-player-button"
@@ -53,14 +54,14 @@ function PlayerScore({
 }
 
 function SortablePlayer(props) {
-    const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: props.player })
+    const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition } = useSortable({ id: props.player })
     const style = {
         transform: CSS.Transform.toString(transform),
         transition,
     }
     return (
-        <div ref={setNodeRef} style={style} {...attributes} {...listeners}>
-            <PlayerScore {...props} />
+        <div ref={setNodeRef} style={style}>
+            <PlayerScore {...props} dragHandleProps={{ ref: setActivatorNodeRef, ...attributes, ...listeners }} />
         </div>
     )
 }
