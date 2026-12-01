@@ -227,10 +227,10 @@ function GameBoard() {
             html: `
                 <p style="margin-bottom:12px">${accionLabel}</p>
                 <div style="display:flex;flex-direction:column;gap:8px">
-                    <button id="btn-uno" class="swal2-confirm swal2-styled" style="background:#3085d6;margin:0">
+                    <button id="btn-uno" class="swal2-confirm swal2-styled" style="margin:0">
                         ${esNegativo ? `💸 Pagar ${abs} pts a un jugador` : `💰 Cobrar ${abs} pts de un jugador`}
                     </button>
-                    <button id="btn-varios" class="swal2-confirm swal2-styled" style="background:#5a6fd6;margin:0">
+                    <button id="btn-varios" class="swal2-confirm swal2-styled" style="margin:0">
                         ${esNegativo ? `💸 Pagar ${abs} pts entre varios` : `💰 Cobrar ${abs} pts de varios`}
                     </button>
                 </div>
@@ -445,7 +445,7 @@ function GameBoard() {
                             <div
                                 {...provided.droppableProps}
                                 ref={provided.innerRef}
-                                style={{transform: `scale(${cardScale})`, transformOrigin: 'top center', transition: 'transform 0.2s'}}
+                                className={`cards-container cards-scale-${Math.round(cardScale * 10)}`}
                             >
                                 {players.map((player, index) => (
                                     <Draggable
@@ -478,51 +478,22 @@ function GameBoard() {
                     </Droppable>
                 </DragDropContext>
                 {players.length > 0 && (
-                    <>
-                        <div
-                            style={{ display: "flex", alignItems: "center", flexFlow: "column wrap" }}
-                            className="score-check"
-                        >
-                            {calculateTotalScore() !== 0 && (
-                                <>
-                                     
-                                    <p style={{ justifyContent: "center" }}>LA SUMA NO ES CERO</p>
-                                </>
-                            )}
-                        </div>
-                        {calculateTotalScore() === 0 && (
-                            <button className="button btn-anotar" onClick={handleNextRound}>✔ Anotar</button>
-                        )}
+                    <div style={{display:'flex', gap:'8px', justifyContent:'center', alignItems:'center', marginTop:'10px', flexWrap:'wrap'}}>
+                        {calculateTotalScore() === 0
+                            ? <button className="button btn-anotar" onClick={handleNextRound}>✔ Anotar</button>
+                            : <span style={{color:'#ff6b6b', fontWeight:'bold', fontSize:'0.9rem'}}>SUMA ≠ 0</span>
+                        }
                         <button className="button btn-reset" onClick={handleReset}>↺ Reset</button>
-                    </>
+                        <button className="button btn-reset" onClick={() => setCardScale(s => Math.min(s + 0.1, 1.5))}>＋</button>
+                        <button className="button btn-reset" onClick={() => setCardScale(s => Math.max(s - 0.1, 0.6))}>－</button>
+                    </div>
                 )}
 
                 {rounds.length > 0 && (
                     <>
-                    <div style={{display:'flex', gap:'6px', marginTop:'12px', alignItems:'center'}}>
-                        <button className="button btn-danger" onClick={() => {
-                            Swal.fire({
-                                title: "¿Borrar historial?",
-                                text: "Se elimina la tabla pero los badges se mantienen",
-                                icon: "warning",
-                                showCancelButton: true,
-                                confirmButtonColor: "#d33",
-                                cancelButtonColor: "#3085d6",
-                                confirmButtonText: "Borrar",
-                                cancelButtonText: "Cancelar",
-                            }).then((result) => {
-                                if (result.isConfirmed) {
-                                    setAccumulatedOffset(totalRow)
-                                    setRounds([])
-                                }
-                            })
-                        }}>🗑 Borrar historial</button>
-                        <button className="button btn-reset" onClick={() => setCardScale(s => Math.min(s + 0.1, 1.5))} title="Agrandar cards">＋</button>
-                        <button className="button btn-reset" onClick={() => setCardScale(s => Math.max(s - 0.1, 0.6))} title="Achicar cards">－</button>
-                    </div>
                     <table className="table-container">
                     <thead>
-                        <tr className="total-row ">
+                        <tr className="total-row">
                             <th style={{width: "2.5rem", minWidth: "2.5rem"}}>Rnd</th>
                             {playersOrder.map((player) => (
                                 <th key={player}>{player}</th>
@@ -565,36 +536,44 @@ function GameBoard() {
 
 
 
-                <div className="input-button">
-                    <input
-                        type="text"
-                        value={playerName}
-                        onChange={(e) =>
-                            setPlayerName(e.target.value.toLocaleUpperCase())
-                        }
-                        placeholder="Agregar Jugador"
-                        className="input-player-name"
-                    />
-                    <div>
-                        <button className="button btn-add" onClick={notify}>✚ Jugador</button>
-                        <ToastContainer
-                            position="top-center"
-                            autoClose={1000}
-                            hideProgressBar={false}
-                            newestOnTop={false}
-                            draggable
-                            pauseOnHover
-                            theme="light"
-                            transition={Bounce}
+                <div style={{display:'flex', flexDirection:'column', gap:'10px', marginTop:'16px', alignItems:'center'}}>
+                    <div style={{display:'flex', gap:'8px', justifyContent:'center'}}>
+                        <input
+                            type="text"
+                            value={playerName}
+                            onChange={(e) => setPlayerName(e.target.value.toLocaleUpperCase())}
+                            placeholder="Agregar Jugador"
+                            className="input-player-name"
                         />
+                        <button className="button btn-add" onClick={notify}>✚ Jugador</button>
                     </div>
+                    {players.length > 0 && (
+                        <div style={{display:'flex', gap:'8px', justifyContent:'center', flexWrap:'wrap'}}>
+                            <button className="button btn-adjust" onClick={handleManualAdjust}>✏️ Ajuste manual</button>
+                            {rounds.length > 0 && (
+                                <button className="button btn-danger" onClick={() => {
+                                    Swal.fire({
+                                        title: "¿Borrar historial?",
+                                        text: "Se elimina la tabla pero los badges se mantienen",
+                                        icon: "warning",
+                                        showCancelButton: true,
+                                        confirmButtonColor: "#d33",
+                                        cancelButtonColor: "#3085d6",
+                                        confirmButtonText: "Borrar",
+                                        cancelButtonText: "Cancelar",
+                                    }).then((result) => {
+                                        if (result.isConfirmed) {
+                                            setAccumulatedOffset(totalRow)
+                                            setRounds([])
+                                        }
+                                    })
+                                }}>🗑 Borrar historial</button>
+                            )}
+                            <button className="button btn-danger" onClick={handleResetAll}>🗑 Borrar partida</button>
+                        </div>
+                    )}
                 </div>
-                {players.length > 0 && (
-                    <div className="bottom-actions">
-                        <button className="button btn-adjust" onClick={handleManualAdjust}>✏️ Ajuste manual</button>
-                        <button className="button btn-danger" onClick={handleResetAll}>🗑 Borrar partida</button>
-                    </div>
-                )}
+                <ToastContainer position="top-center" autoClose={1000} hideProgressBar={false} newestOnTop={false} draggable pauseOnHover theme="light" transition={Bounce} />
             </div>
         </>
     )
