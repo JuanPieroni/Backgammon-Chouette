@@ -485,7 +485,7 @@ function GameBoard() {
                         >
                             {calculateTotalScore() !== 0 && (
                                 <>
-                                    <AiOutlineCloseCircle color="red" size={55} title="La suma no es cero" />
+                                     
                                     <p style={{ justifyContent: "center" }}>LA SUMA NO ES CERO</p>
                                 </>
                             )}

@@ -418,12 +418,62 @@ body.swal2-shown {
   left: 0 !important;
   right: 0 !important;
   bottom: 0 !important;
+  z-index: 99999 !important;
+  background: rgba(0,0,0,0.7) !important;
+  -webkit-overflow-scrolling: touch;
 }
 
 .swal2-popup {
   margin: auto !important;
   max-height: 90vh !important;
   overflow-y: auto !important;
+  background: #1a1a2e !important;
+  color: #fff !important;
+  border-radius: 16px !important;
+  border: 1px solid rgba(255,255,255,0.15) !important;
+  padding: 24px !important;
+  width: 90vw !important;
+  max-width: 420px !important;
+}
+
+.swal2-title {
+  color: #fff !important;
+  font-size: 1.3rem !important;
+}
+
+.swal2-html-container {
+  color: #fff !important;
+  font-size: 1rem !important;
+}
+
+.swal2-input,
+.swal2-select {
+  background: #2a2a4a !important;
+  color: #fff !important;
+  border: 1px solid rgba(255,255,255,0.3) !important;
+  border-radius: 8px !important;
+  font-size: 1.1rem !important;
+  padding: 10px 12px !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  min-height: 44px !important;
+}
+
+.swal2-confirm,
+.swal2-cancel,
+.swal2-deny {
+  font-size: 1rem !important;
+  padding: 12px 20px !important;
+  border-radius: 8px !important;
+  min-height: 44px !important;
+  cursor: pointer !important;
+}
+
+.swal2-actions {
+  gap: 8px !important;
+  flex-wrap: wrap !important;
 }
 .table-container {
   box-shadow: 0 0 20px rgba(0, 0, 0, 0.15);
