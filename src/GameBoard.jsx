@@ -219,14 +219,14 @@ function GameBoard() {
         ).join("")
 
         const accionLabel = esNegativo
-            ? `<span style="color:#dc3545">DEBE PAGAR <b>${abs}</b> pts</span>`
-            : `<span style="color:#28a745">DEBE COBRAR <b>${abs}</b> pts</span>`
+            ? `<span style="color:#ff6b6b;font-weight:900;font-size:1.1rem;display:block;text-align:center">💸 DEBE PAGAR <b>${abs}</b> pts</span>`
+            : `<span style="color:#00ffcc;font-weight:900;font-size:1.1rem;display:block;text-align:center">💰 DEBE COBRAR <b>${abs}</b> pts</span>`
 
         Swal.fire({
             title: `$ ${player}`,
             html: `
-                <p style="margin-bottom:12px">${accionLabel}</p>
-                <div style="display:flex;flex-direction:column;gap:8px">
+                <div style="background:rgba(255,255,255,0.08);border-radius:10px;padding:12px;margin-bottom:16px">${accionLabel}</div>
+                <div style="display:flex;flex-direction:column;gap:14px">
                     <button id="btn-uno" class="swal2-confirm swal2-styled" style="margin:0">
                         ${esNegativo ? `💸 Pagar ${abs} pts a un jugador` : `💰 Cobrar ${abs} pts de un jugador`}
                     </button>
