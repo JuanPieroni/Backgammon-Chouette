@@ -26,23 +26,24 @@ function PlayerScore({
     }
 
     return (
-        <div className="player-score ">
-            <h3 className="player-name">{player}</h3>
-            <div className="accumulated-badge" title="Puntaje acumulado">{accumulated > 0 ? `+${accumulated}` : accumulated}</div>
-            <button
-                className="remove-player-button"
-                onClick={() => removePlayer(player)}
-                title="Eliminar jugador"
-                style={{ position: 'absolute', top: 6, right: 6, background: 'none', border: 'none', color: '#dc3545', cursor: 'pointer', padding: 4, fontSize: '1.4rem', lineHeight: 1 }}
-            >
-                <RiDeleteBin6Line />
-            </button>
-            <div style={{ height: '2rem' }} />
-            <p className="score">{score}</p>
+        <div className="player-score">
+            <div className="player-header">
+                <div className="player-info">
+                    <h3 className="player-name">{player}</h3>
+                    <div className="accumulated-badge" title="Puntaje acumulado">{accumulated > 0 ? `+${accumulated}` : accumulated}</div>
+                </div>
+                <button
+                    className="remove-player-button"
+                    onClick={() => removePlayer(player)}
+                    title="Salida de jugador"
+                >
+                    $
+                </button>
+            </div>
             <div className="botonera">
                 <button className="decrement-button" onClick={() => handleUpdateScore(-2)}>-2</button>
                 <button className="decrement-button" onClick={() => handleUpdateScore(-1)}>-1</button>
-                <button className="autocomplete-button" onClick={handleAutoComplete} title="Completar para que la suma dé cero">Suma</button>
+                <p className="score" onClick={handleAutoComplete} title="Toca para completar a cero">{score}</p>
                 <button className="increment-button" onClick={() => handleUpdateScore(1)}>+1</button>
                 <button className="increment-button" onClick={() => handleUpdateScore(2)}>+2</button>
             </div>
@@ -63,6 +64,7 @@ function GameBoard() {
     const [editIndex, setEditIndex] = useState(null)
     const [deletedRounds, setDeletedRounds] = useState([])
     const [deletedPlayers, setDeletedPlayers] = useState([])
+    const [accumulatedOffset, setAccumulatedOffset] = useState({})
 
     // Estado para controlar si el cursor está sobre el elemento
     const [hover, setHover] = useState(false)
@@ -94,11 +96,14 @@ function GameBoard() {
         if (savedPlayers) setPlayersOrder(savedPlayers)
         if (savedRounds) setRounds(savedRounds)
         if (savedPlayerScores) setPlayerScores(savedPlayerScores)
+        const savedOffset = JSON.parse(localStorage.getItem("accumulatedOffset"))
+        if (savedOffset) setAccumulatedOffset(savedOffset)
     }, [])
     useEffect(() => {
         localStorage.setItem("players", JSON.stringify(players))
         localStorage.setItem("rounds", JSON.stringify(rounds))
         localStorage.setItem("playerScores", JSON.stringify(playerScores))
+        localStorage.setItem("accumulatedOffset", JSON.stringify(accumulatedOffset))
     }, [players, rounds, playerScores])
 
     const addPlayer = () => {
@@ -175,56 +180,208 @@ function GameBoard() {
         }))
     }
 
+    const applyTransfer = (player, otherPlayers, otherPlayersOrder, values, displayScore, eliminar) => {
+        // values siempre tiene positivos; si displayScore < 0 el jugador paga (receptores suman),
+        // si displayScore > 0 el jugador cobra (receptores restan)
+        const signedValues = Object.fromEntries(
+            Object.entries(values).map(([p, v]) => [p, displayScore < 0 ? v : -v])
+        )
+        if (eliminar) {
+            setPlayerScores((prev) => {
+                const updated = { ...prev }
+                for (const [t, pts] of Object.entries(signedValues)) updated[t] = (updated[t] || 0) + pts
+                delete updated[player]
+                return updated
+            })
+            setEditScores((prev) => {
+                const updated = { ...prev }
+                for (const [t, pts] of Object.entries(signedValues)) updated[t] = (updated[t] || 0) + pts
+                delete updated[player]
+                return updated
+            })
+            // Borra la columna del jugador en todas las rondas, sin agregar fila nueva
+            setRounds((prev) => prev.map((round) => { const u = { ...round }; delete u[player]; return u }))
+            setPlayers(otherPlayers)
+            setPlayersOrder(otherPlayersOrder)
+        } else {
+            setRounds((prev) => {
+                const roundEntry = {}
+                otherPlayers.forEach(p => { roundEntry[p] = values[p] || 0 })
+                roundEntry[player] = -displayScore
+                roundEntry._ajuste = true
+                return [...prev, roundEntry]
+            })
+        }
+    }
+
     const removePlayer = (player) => {
         const score = playerScores[player] || 0
         const accumulated = totalRow[player] || 0
         const otherPlayers = players.filter((p) => p !== player)
         const otherPlayersOrder = playersOrder.filter((p) => p !== player)
 
-        const doRemove = (target) => {
-            setPlayerScores((prev) => {
-                const updated = { ...prev }
-                if (target) updated[target] = (updated[target] || 0) + score
-                delete updated[player]
-                return updated
-            })
-            setEditScores((prev) => {
-                const updated = { ...prev }
-                if (target) updated[target] = (updated[target] || 0) + score
-                delete updated[player]
-                return updated
-            })
-            setRounds((prev) => prev.map((round) => {
-                const updated = { ...round }
-                if (target) updated[target] = (updated[target] || 0) + (updated[player] || 0)
-                delete updated[player]
-                return updated
-            }))
+        if (otherPlayers.length === 0) {
+            setPlayerScores((prev) => { const u = { ...prev }; delete u[player]; return u })
+            setEditScores((prev) => { const u = { ...prev }; delete u[player]; return u })
+            setRounds((prev) => prev.map((round) => { const u = { ...round }; delete u[player]; return u }))
             setPlayers(otherPlayers)
             setPlayersOrder(otherPlayersOrder)
-        }
-
-        if (otherPlayers.length === 0) {
-            doRemove(null)
             return
         }
 
-        const options = otherPlayers.map((p) => `<option value="${p}">${p}</option>`).join("")
         const displayScore = accumulated !== 0 ? accumulated : score
+        const abs = Math.abs(displayScore)
+        const esNegativo = displayScore < 0
+        const esCero = displayScore === 0
+
+        // Opciones del selector de jugador único (para pagar/cobrar)
+        const selectOpts = otherPlayers.map(p => `<option value="${p}">${p}</option>`).join("")
+
+        // Inputs para distribución libre
+        const distInputs = otherPlayers.map((p) =>
+            `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+                <label style="font-weight:bold;margin-right:8px">${p}</label>
+                <input id="dist-${p}" type="number" value="0" class="swal2-input" style="width:90px;margin:0"/>
+            </div>`
+        ).join("")
+
+        const signo = (n) => (n > 0 ? `+${n}` : `${n}`)
+
+        const accionLabel = esCero
+            ? "Sin saldo pendiente"
+            : esNegativo
+            ? `<span style="color:#dc3545">DEBE PAGAR <b>${abs}</b> puntos</span>`
+            : `<span style="color:#28a745">DEBE COBRAR <b>${abs}</b> puntos</span>`
+
+        // Inputs para pago parcial libre (sin eliminar, sin registro)
+        const pagoInputs = otherPlayers.map((p) =>
+            `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+                <label style="font-weight:bold;margin-right:8px">${p}</label>
+                <input id="pago-${p}" type="number" value="0" class="swal2-input" style="width:90px;margin:0"/>
+            </div>`
+        ).join("")
+
         Swal.fire({
-            title: `Eliminar a ${player}`,
-            html: `Tiene ${displayScore > 0 ? "+" : ""}${displayScore} puntos acumulados. ¿A quién se los transferís?<br/><br/>
-                <select id="transfer-select" class="swal2-select" style="width:100%;max-width:100%;box-sizing:border-box">
-                    ${options}
-                </select>`,
-            confirmButtonText: "Transferir y eliminar",
+            title: `$ ${player}`,
+            html: `
+                <p style="margin-bottom:12px">${accionLabel}</p>
+                <div style="display:flex;flex-direction:column;gap:8px">
+                    ${!esCero ? `
+                    <button id="btn-simple" class="swal2-confirm swal2-styled" style="background:#3085d6;margin:0">
+                        ${esNegativo ? `💸 Pagar ${abs} pts a un jugador y salir` : `💰 Cobrar ${abs} pts de un jugador y salir`}
+                    </button>
+                    <button id="btn-multi" class="swal2-confirm swal2-styled" style="background:#5a6fd6;margin:0">
+                        ${esNegativo ? `💸 Pagar ${abs} pts entre varios y salir` : `💰 Cobrar ${abs} pts de varios y salir`}
+                    </button>
+                    ` : ""}
+                    <button id="btn-pago-parcial" class="swal2-confirm swal2-styled" style="background:#fd7e14;margin:0">
+                        💵 Pagar cantidad libre (sin salir)
+                    </button>
+                    ${esCero ? `
+                    <button id="btn-salir" class="swal2-confirm swal2-styled" style="background:#dc3545;margin:0">
+                        🚪 Salir
+                    </button>
+                    ` : ""}
+                </div>
+            `,
+            showConfirmButton: false,
             showCancelButton: true,
             cancelButtonText: "Cancelar",
-            width: '80%',
-            customClass: { popup: 'swal-compact' },
-            preConfirm: () => document.getElementById("transfer-select").value,
-        }).then((result) => {
-            if (result.isConfirmed) doRemove(result.value)
+            width: "80%",
+            didOpen: () => {
+                const btnSimple = document.getElementById("btn-simple")
+                const btnMulti = document.getElementById("btn-multi")
+                const btnPagoParcial = document.getElementById("btn-pago-parcial")
+                const btnSalir = document.getElementById("btn-salir")
+
+                if (btnSimple) btnSimple.addEventListener("click", () => {
+                    Swal.close()
+                    Swal.fire({
+                        title: esNegativo ? `${player} paga` : `${player} cobra`,
+                        html: `
+                            <p>${esNegativo ? "Pagar" : "Cobrar"} <b>${abs}</b> pts ${esNegativo ? "a" : "de"}:</p>
+                            <select id="sel-player" class="swal2-input">${selectOpts}</select>
+                        `,
+                        confirmButtonText: esNegativo ? "Confirmar pago" : "Confirmar cobro",
+                        showCancelButton: true,
+                        cancelButtonText: "Cancelar",
+                        width: "80%",
+                        // el que recibe siempre suma abs, el signo lo maneja applyTransfer via displayScore
+                        preConfirm: () => ({ [document.getElementById("sel-player").value]: abs })
+                    }).then((res) => {
+                        if (res.isConfirmed) applyTransfer(player, otherPlayers, otherPlayersOrder, res.value, displayScore, true)
+                    })
+                })
+
+                if (btnMulti) btnMulti.addEventListener("click", () => {
+                    Swal.close()
+                    Swal.fire({
+                        title: esNegativo ? `${player} paga` : `${player} cobra`,
+                        html: `<p>${esNegativo ? "Pagar" : "Cobrar"} <b>${abs}</b> pts entre:</p>${distInputs}`,
+                        confirmButtonText: esNegativo ? "Confirmar pago" : "Confirmar cobro",
+                        showCancelButton: true,
+                        cancelButtonText: "Cancelar",
+                        width: "80%",
+                        preConfirm: () => {
+                            const values = {}
+                            let total = 0
+                            for (const p of otherPlayers) {
+                                const v = Math.abs(parseInt(document.getElementById(`dist-${p}`).value) || 0)
+                                values[p] = v
+                                total += v
+                            }
+                            if (total !== abs) {
+                                Swal.showValidationMessage(`La suma es ${total}, debe ser ${abs}`)
+                                return false
+                            }
+                            return values
+                        }
+                    }).then((res) => {
+                        if (res.isConfirmed) applyTransfer(player, otherPlayers, otherPlayersOrder, res.value, displayScore, true)
+                    })
+                })
+
+                if (btnPagoParcial) btnPagoParcial.addEventListener("click", () => {
+                    Swal.close()
+                    Swal.fire({
+                        title: `Pago parcial`,
+                        html: `<p style="font-size:0.85rem;color:#888;margin-bottom:8px">Ingresá cuánto pagás a cada jugador</p>${pagoInputs}`,
+                        confirmButtonText: "Confirmar pago",
+                        showCancelButton: true,
+                        cancelButtonText: "Cancelar",
+                        width: "80%",
+                        preConfirm: () => {
+                            const values = {}
+                            let total = 0
+                            for (const p of otherPlayers) {
+                                const v = Math.abs(parseInt(document.getElementById(`pago-${p}`).value) || 0)
+                                if (v !== 0) { values[p] = v; total += v }
+                            }
+                            if (total === 0) {
+                                Swal.showValidationMessage("Ingresá al menos un monto")
+                                return false
+                            }
+                            return { values, total }
+                        }
+                    }).then((res) => {
+                        if (!res.isConfirmed) return
+                        const { values, total } = res.value
+                        // agrega fila en rounds para que el badge se actualice
+                        setRounds((prev) => {
+                            const entry = { _ajuste: true }
+                            entry[player] = total          // el que paga suma (reduce su negativo)
+                            for (const [t, pts] of Object.entries(values)) entry[t] = -pts  // el que cobra resta
+                            return [...prev, entry]
+                        })
+                        toast(`💵 Pago parcial registrado`)
+                    })
+                })
+
+                if (btnSalir) btnSalir.addEventListener("click", () => {
+                    Swal.close()
+                    applyTransfer(player, otherPlayers, otherPlayersOrder, {}, 0, true)
+                })
+            }
         })
     }
 
@@ -258,13 +415,11 @@ function GameBoard() {
 
     const totalRow = rounds.reduce((totals, round) => {
         players.forEach((player) => {
-            if (!totals[player]) {
-                totals[player] = 0
-            }
+            if (!totals[player]) totals[player] = 0
             totals[player] += round[player] || 0
         })
         return totals
-    }, {})
+    }, players.reduce((acc, p) => ({ ...acc, [p]: accumulatedOffset[p] || 0 }), {}))
 
     const handleDeleteRound = (indexToDelete) => {
         // Ten en cuenta que estamos trabajando con las rondas invertidas
@@ -384,6 +539,13 @@ function GameBoard() {
         }
     }
     const reversedRounds = [...rounds].reverse()
+    // acumulado por fila: para cada ronda, suma desde el inicio hasta ANTES de esa ronda
+    const cumulativeByRound = rounds.map((_, i) =>
+        rounds.slice(0, i).reduce((totals, round) => {
+            players.forEach(p => { totals[p] = (totals[p] || 0) + (round[p] || 0) })
+            return totals
+        }, players.reduce((acc, p) => ({ ...acc, [p]: accumulatedOffset[p] || 0 }), {}))
+    )
     const calculateTotalScore = () => {
         return Object.values(playerScores).reduce(
             (total, score) => total + score,
@@ -469,6 +631,24 @@ function GameBoard() {
                 )}
 
                 {rounds.length > 0 && (
+                    <>
+                    <button className="button btn-danger" style={{marginTop:'12px'}} onClick={() => {
+                        Swal.fire({
+                            title: "¿Borrar historial?",
+                            text: "Se elimina la tabla pero los badges se mantienen",
+                            icon: "warning",
+                            showCancelButton: true,
+                            confirmButtonColor: "#d33",
+                            cancelButtonColor: "#3085d6",
+                            confirmButtonText: "Borrar",
+                            cancelButtonText: "Cancelar",
+                        }).then((result) => {
+                            if (result.isConfirmed) {
+                                setAccumulatedOffset(totalRow)
+                                setRounds([])
+                            }
+                        })
+                    }}>🗑 Borrar historial</button>
                     <table className="table-container">
                     <thead>
                         <tr className="total-row ">
@@ -489,41 +669,47 @@ function GameBoard() {
                             ))}
                             <td></td>
                         </tr>
-                        {reversedRounds.map((round, index) => (
+                        {reversedRounds.map((round, index) => {
+                            const trueIndex = rounds.length - 1 - index
+                            const cumulative = cumulativeByRound[trueIndex]
+                            return (
                             <tr key={index} style={round._ajuste ? {fontStyle:'italic', opacity: 0.85} : {}}>
                                 <td>{round._ajuste ? "✏️" : playersOrder.reduce((s, p) => s + (round[p] || 0), 0) === 0 ? "✅" : "❌"}</td>
-                                {playersOrder.map((player) => (
-                                    <td key={player}>{round[player] || 0}</td>
-                                ))}
+                                {playersOrder.map((player) => {
+                                    const delta = round[player] || 0
+                                    const acc = cumulative[player] || 0
+                                    return (
+                                        <td key={player} style={{whiteSpace:'nowrap'}}>
+                                            {acc !== 0 && <span style={{opacity:0.55, marginRight:3}}>{acc > 0 ? `+${acc}` : acc}</span>}
+                                            <span style={{fontSize:'0.8em'}}>({delta > 0 ? `+${delta}` : delta})</span>
+                                        </td>
+                                    )
+                                })}
                                 <td>
                                     <div className="action-buttons">
                                         {editIndex !== index ? (
-                                            <>
-                                                <button
-                                                    className="action-button delete-button"
-                                                    onClick={() =>
-                                                        handleDeleteRound(index)
-                                                    }
-                                                >
-                                                    <RiDeleteBin6Line />
-                                                </button>
-                                            </>
+                                            <button
+                                                className="action-button delete-button"
+                                                onClick={() => handleDeleteRound(index)}
+                                            >
+                                                <RiDeleteBin6Line />
+                                            </button>
                                         ) : (
-                                            <>
-                                                <button
-                                                    className="action-button"
-                                                    onClick={handleSaveRound}
-                                                >
-                                                    Guardar
-                                                </button>
-                                            </>
+                                            <button
+                                                className="action-button"
+                                                onClick={handleSaveRound}
+                                            >
+                                                Guardar
+                                            </button>
                                         )}
                                     </div>
                                 </td>
                             </tr>
-                        ))}
+                            )
+                        })}
                     </tbody>
                 </table>
+                    </>
                 )}
 
                 {deletedRounds.length > 0 && (
