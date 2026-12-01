@@ -212,25 +212,31 @@ body {
 
 .table-container th,
 .table-container td {
-  padding: 6px 4px;
+  padding: 6px 16px 6px 8px;
   border: 1px solid #fff;
-  text-align: center;
+  text-align: right;
   vertical-align: middle;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 0;
+  font-size: 1rem;
 }
 
 .table-container th {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   letter-spacing: 0;
+  text-align: center;
+}
+
+.total-row td {
+  text-align: center;
 }
 
 .total-row {
   background: rgba(255, 255, 255, 0.2);
   font-weight: 900;
-  font-size: 1.1rem;
+  font-size: 1.2rem;
   letter-spacing: 1px;
 }
 
