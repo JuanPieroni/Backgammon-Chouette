@@ -173,17 +173,17 @@ body {
 }
 
 .accumulated-badge {
-    color: #fdff00f7;
+    color: #edece7f7;
     font-family: "Orbitron", sans-serif;
     font-size: 1.9rem;
     font-weight: 700;
     letter-spacing: 3px;
-    text-shadow: 0 0 4px #ffd700;
+    text-shadow: 0 0 5px #272623ab;
 
 
     white-space: nowrap;
-    background: rgba(255, 215, 0, 0.08);
-    border: 1px solid rgba(255, 215, 0, 0.4);
+    background: rgba(155, 166, 175, 0.287);
+    border: 1px solid rgba(179, 204, 204, 0.4);
 
     border-radius: 6px;
     padding: 2px 10px;
